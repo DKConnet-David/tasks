@@ -11,6 +11,7 @@ interface Submission {
   comment: string | null;
   tech_comment_override: string | null;
   stock_notes: string | null;
+  checked_by: string | null;
   summary_json: string | null;
   corrected_summary_json: string | null;
   splynx_comment_id: number | null;
@@ -461,6 +462,7 @@ export function SubmissionDetail() {
         <div className="muted" style={{ fontSize: "0.9em" }}>
           Submission #{submission.id} • {submission.app_login} • Splynx admin id{" "}
           {submission.splynx_admin_id} • {new Date(submission.created_at).toLocaleString()}
+          {submission.checked_by && <> • Checked by {submission.checked_by}</>}
         </div>
         {submission.error && (
           <pre

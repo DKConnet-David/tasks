@@ -9,7 +9,7 @@ import { getDb } from "../db.js";
 import { photoPath, processAndSavePhoto, type SourcePhoto } from "../photos/store.js";
 import { runSubmissionPipeline } from "../pipeline/submit-task.js";
 import { runAmendmentPipeline } from "../pipeline/submit-amendment.js";
-import { ZOOM_BILLABLE_TYPES, type ZoomBillableType } from "../types.js";
+import { CHECKERS, ZOOM_BILLABLE_TYPES, type ZoomBillableType } from "../types.js";
 
 const MAX_PHOTOS = 100;
 const COMMENT_MAX = 4000;
@@ -131,6 +131,7 @@ export async function registerTaskRoutes(app: FastifyInstance, config: AppConfig
 
     let comment = "";
     let stockNotes = "";
+    let checkedBy = "";
     let secondaryTechIdsRaw = "";
     let idempotencyKey = "";
     let zoomBillableOverride: ZoomBillableType | null = null;
@@ -141,6 +142,10 @@ export async function registerTaskRoutes(app: FastifyInstance, config: AppConfig
           comment = String(part.value).slice(0, COMMENT_MAX);
         } else if (part.type === "field" && part.fieldname === "stock_notes") {
           stockNotes = String(part.value).slice(0, STOCK_NOTES_MAX);
+        } else if (part.type === "field" && part.fieldname === "checked_by") {
+          // Closed list — anything else is treated as "not sent".
+          const raw = String(part.value).trim();
+          if ((CHECKERS as readonly string[]).includes(raw)) checkedBy = raw;
         } else if (part.type === "field" && part.fieldname === "secondary_tech_ids") {
           secondaryTechIdsRaw = String(part.value);
         } else if (part.type === "field" && part.fieldname === "idempotency_key") {
@@ -181,6 +186,12 @@ export async function registerTaskRoutes(app: FastifyInstance, config: AppConfig
 
     if (photos.length === 0) {
       return reply.code(400).send({ error: "no_photos" });
+    }
+
+    // "Who checked?" is required on the tech form (the UI disables Submit
+    // until a chip is tapped; this is the server-side backstop).
+    if (!checkedBy) {
+      return reply.code(400).send({ error: "checked_by_required" });
     }
 
     // Zoom-billable override permission check. Only techs whose row
@@ -242,14 +253,15 @@ export async function registerTaskRoutes(app: FastifyInstance, config: AppConfig
     const now = Date.now();
     const insert = db.prepare(`
       INSERT INTO submissions (
-        task_id, app_login, splynx_admin_id, source, comment, status, idempotency_key, created_at, updated_at
-      ) VALUES (?, ?, ?, 'tech', ?, 'pending', ?, ?, ?)
+        task_id, app_login, splynx_admin_id, source, comment, status, idempotency_key, checked_by, created_at, updated_at
+      ) VALUES (?, ?, ?, 'tech', ?, 'pending', ?, ?, ?, ?)
     `).run(
       taskId,
       session.app_login,
       session.splynx_admin_id,
       comment,
       idempotencyKey || null,
+      checkedBy,
       now,
       now,
     );
@@ -373,6 +385,7 @@ export async function registerTaskRoutes(app: FastifyInstance, config: AppConfig
       appLogin: session.app_login,
       comment,
       stockNotes,
+      checkedBy,
       zoomBillableOverride,
       photos: photoRows.map((r) => ({
         id: r.id,

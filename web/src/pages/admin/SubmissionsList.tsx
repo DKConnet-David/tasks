@@ -7,6 +7,7 @@ interface Item {
   task_id: number;
   app_login: string;
   source: string;
+  checked_by: string | null;
   headline: string | null;
   splynx_comment_id: number | null;
   wa_message_id: string | null;
@@ -173,6 +174,11 @@ export function SubmissionsList() {
                         <span className="badge" style={{ marginLeft: 4, fontSize: "0.7em" }}>
                           manual
                         </span>
+                      )}
+                      {it.checked_by && (
+                        <div className="muted" style={{ fontSize: "0.8em" }}>
+                          checked by {it.checked_by}
+                        </div>
                       )}
                     </td>
                     <td style={td()}>

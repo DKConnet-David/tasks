@@ -30,6 +30,7 @@ export function formatSplynxComment(
   isUpdate: boolean,
   secondaryTechNames?: string[],
   stockNotes?: string,
+  checkedBy?: string | null,
 ): string {
   const parts: string[] = [];
   if (isUpdate) {
@@ -39,6 +40,9 @@ export function formatSplynxComment(
   const helpers = (secondaryTechNames ?? []).map((s) => s.trim()).filter(Boolean);
   const withClause = helpers.length > 0 ? ` with ${escapeHtml(helpers.join(", "))}` : "";
   parts.push(`<br><em>Submitted by ${escapeHtml(techName)}${withClause} via Task Updater</em>`);
+  if (checkedBy?.trim()) {
+    parts.push(`<br><em>Checked by ${escapeHtml(checkedBy.trim())}</em>`);
+  }
 
   // Verbatim "Stock used" block, rendered in red so the office can pick
   // it out at a glance for invoice reconciliation. Sits below the
@@ -106,6 +110,7 @@ export function formatWhatsAppCaption(
   customerLogin: string | null,
   submittedAt: Date | null,
   secondaryTechNames?: string[],
+  checkedBy?: string | null,
 ): string {
   const lines: string[] = [];
   lines.push(`*${summary.headline}*`);
@@ -131,6 +136,7 @@ export function formatWhatsAppCaption(
     // Tech name is wrapped in WhatsApp's *bold* markers so the operator's
     // eye lands on the name itself when scanning a group of bullets.
     if (techNameTrim) lines.push(`• Technician: *${techNameTrim}*${techLineSuffix}`);
+    if (checkedBy?.trim()) lines.push(`• Checked by: *${checkedBy.trim()}*`);
     for (const [label, value] of overviewItems) {
       lines.push(`• ${label}: ${value}`);
     }

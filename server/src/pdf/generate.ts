@@ -14,6 +14,7 @@ interface GeneratePdfArgs {
   techName: string;
   submittedAt: Date;
   secondaryTechNames?: string[];
+  checkedBy?: string | null;
 }
 
 const ACCENT = "#34a853"; // top decorative bar
@@ -164,7 +165,7 @@ export async function generatePdf(args: GeneratePdfArgs): Promise<Buffer> {
           (args.secondaryTechNames ?? []).filter((n) => n.trim()).length > 0
             ? ` (with ${(args.secondaryTechNames ?? []).map((n) => n.trim()).filter(Boolean).join(", ")})`
             : ""
-        }`,
+        }${args.checkedBy?.trim() ? `  •  Checked by: ${args.checkedBy.trim()}` : ""}`,
         m,
         footerY,
         { width: doc.page.width - m * 2, align: "center" },

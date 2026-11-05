@@ -89,6 +89,10 @@ export const ZOOM_BILLABLE_TYPES = [
   { value: "zoom_reinstall", label: "Zoom Reinstall" },
 ] as const;
 export type ZoomBillableType = (typeof ZOOM_BILLABLE_TYPES)[number]["value"];
+
+// Closed list for the "Who checked?" picker on the submit form. Mirrored in
+// web/src/components/CheckedByChips.tsx — keep both in sync.
+export const CHECKERS = ["Thinus", "Lorenzo", "Kallie", "CP", "David"] as const;
 export type JobType = z.infer<typeof JobTypeSchema>;
 
 /**

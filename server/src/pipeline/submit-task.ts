@@ -48,6 +48,11 @@ export interface PipelineArgs {
    */
   stockNotes?: string;
   /**
+   * "Who checked?" name from the submit form. Rendered in the Splynx
+   * comment, WhatsApp caption and PDF footer; omitted when null.
+   */
+  checkedBy?: string | null;
+  /**
    * Optional Zoom-billable job_type override sent by an allowlisted
    * tech via the Zoom-billable picker on the submit form. When set,
    * replaces summary.job_type after the AI summary lands. Permission
@@ -243,6 +248,7 @@ export async function runSubmissionPipeline(args: PipelineArgs): Promise<Pipelin
       techName: appLogin,
       submittedAt: args.submittedAtOverride ?? new Date(),
       secondaryTechNames,
+      checkedBy: args.checkedBy ?? null,
     });
     const pdfDir = path.join(config.DATA_DIR, "photos", String(taskId), String(submissionId));
     await fs.mkdir(pdfDir, { recursive: true });
@@ -266,6 +272,7 @@ export async function runSubmissionPipeline(args: PipelineArgs): Promise<Pipelin
         false,
         secondaryTechNames,
         stockNotes,
+        args.checkedBy ?? null,
       );
       const pdfFilename = `task-${taskId}-submission-${submissionId}.pdf`;
       const result = await splynx.addTaskComment(taskId, splynxAdminId, commentBody, [
@@ -326,6 +333,7 @@ export async function runSubmissionPipeline(args: PipelineArgs): Promise<Pipelin
         // caption reflects when the work actually happened.
         args.submittedAtOverride ?? new Date(),
         secondaryTechNames,
+        args.checkedBy ?? null,
       );
       const fileName = `task-${taskId}-submission-${submissionId}.pdf`;
       const result = await pipelineSendDocument({

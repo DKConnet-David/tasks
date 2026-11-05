@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ApiError, api } from "../../api";
 import { PhotoCapture, type CapturedPhoto } from "../../components/PhotoCapture";
 import { SubmitProgress, type SubmitPhase } from "../../components/SubmitProgress";
+import { CheckedByChips } from "../../components/CheckedByChips";
 
 interface SubmitResponse {
   submission_id: number;
@@ -54,6 +55,7 @@ export function ManualSubmit() {
 
   const [secondaryTechRoster, setSecondaryTechRoster] = useState<SecondaryTech[]>([]);
   const [selectedSecondaryIds, setSelectedSecondaryIds] = useState<number[]>([]);
+  const [checkedBy, setCheckedBy] = useState<string | null>(null);
   const [techRoster, setTechRoster] = useState<TechRosterEntry[]>([]);
   const [zoomBillableType, setZoomBillableType] = useState<ZoomBillableType | null>(null);
 
@@ -134,6 +136,7 @@ export function ManualSubmit() {
         fd.append("secondary_tech_ids", selectedSecondaryIds.join(","));
       }
       if (zoomBillableType) fd.append("zoom_billable_type", zoomBillableType);
+      if (checkedBy) fd.append("checked_by", checkedBy);
       if (onBehalfOfLogin.trim()) fd.append("on_behalf_of_login", onBehalfOfLogin.trim());
       if (onBehalfOfAdminId.trim()) fd.append("on_behalf_of_admin_id", onBehalfOfAdminId.trim());
       if (submissionDateTime) {
@@ -243,6 +246,8 @@ export function ManualSubmit() {
             disabled={busy}
           />
         )}
+
+        <CheckedByChips selected={checkedBy} onChange={setCheckedBy} disabled={busy} />
 
         {targetTechAllowsZoom && (
           <ZoomBillableChips

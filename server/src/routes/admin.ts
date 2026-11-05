@@ -12,6 +12,7 @@ import {
   RatingDimensionsSchema,
   RequirementsCheckSchema,
   ZOOM_BILLABLE_TYPES,
+  CHECKERS,
   type ZoomBillableType,
 } from "../types.js";
 import { summarize } from "../ai/summarize.js";
@@ -88,7 +89,7 @@ export async function registerAdminRoutes(app: FastifyInstance, config: AppConfi
       .prepare(
         `SELECT s.id, s.task_id, s.app_login, s.source, s.comment, s.summary_json,
                 s.splynx_comment_id, s.wa_message_id, s.status, s.admin_resolved,
-                s.hidden, s.created_at, s.updated_at,
+                s.hidden, s.created_at, s.updated_at, s.checked_by,
                 r.ai_score, r.admin_score,
                 a.created_at AS amendment_added_at,
                 a.status AS amendment_status
@@ -113,6 +114,7 @@ export async function registerAdminRoutes(app: FastifyInstance, config: AppConfi
       hidden: number;
       created_at: number;
       updated_at: number;
+      checked_by: string | null;
       ai_score: number | null;
       admin_score: number | null;
       amendment_added_at: number | null;
@@ -133,6 +135,7 @@ export async function registerAdminRoutes(app: FastifyInstance, config: AppConfi
       admin_resolved: r.admin_resolved === 1,
       hidden: r.hidden === 1,
       created_at: r.created_at,
+      checked_by: r.checked_by,
       ai_score: r.ai_score,
       admin_score: r.admin_score,
       // Populated when the tech has added their one-per-submission
@@ -157,7 +160,7 @@ export async function registerAdminRoutes(app: FastifyInstance, config: AppConfi
         `SELECT id, task_id, app_login, splynx_admin_id, source, comment, tech_comment_override,
                 summary_json, corrected_summary_json, splynx_comment_id, splynx_corrected_comment_id,
                 splynx_pdf_file_id, wa_message_id, status, error, admin_resolved, hidden,
-                requirements_check_json, stock_notes,
+                requirements_check_json, stock_notes, checked_by,
                 admin_flag_note, admin_flag_score, admin_flagged_at, admin_flagged_by,
                 created_at, updated_at
          FROM submissions WHERE id = ?`,
@@ -183,6 +186,7 @@ export async function registerAdminRoutes(app: FastifyInstance, config: AppConfi
           hidden: number;
           requirements_check_json: string | null;
           stock_notes: string | null;
+          checked_by: string | null;
           admin_flag_note: string | null;
           admin_flag_score: number | null;
           admin_flagged_at: number | null;
@@ -339,6 +343,7 @@ export async function registerAdminRoutes(app: FastifyInstance, config: AppConfi
           true,
           secondaries,
           stockNotes,
+          loadCheckedBy(db, id),
         );
         await splynx.updateTaskComment(sub.splynx_comment_id, body);
         pushedToSplynx = true;
@@ -434,6 +439,7 @@ export async function registerAdminRoutes(app: FastifyInstance, config: AppConfi
           // misleadingly drift forward each time admin re-fires.
           new Date(sub.created_at),
           secondaries,
+          loadCheckedBy(db, id),
         );
         const fileName = `task-${sub.task_id}-submission-${sub.id}.pdf`;
         const result = await pipelineSendDocument({
@@ -578,6 +584,7 @@ export async function registerAdminRoutes(app: FastifyInstance, config: AppConfi
             techName: sub.app_login,
             submittedAt: new Date(sub.created_at),
             secondaryTechNames: secondaries,
+            checkedBy: loadCheckedBy(db, id),
           });
           // Cache the freshly-built PDF back to disk so the next
           // operation (e.g. tech tapping Download PDF) doesn't have to
@@ -592,6 +599,7 @@ export async function registerAdminRoutes(app: FastifyInstance, config: AppConfi
           !!sub.corrected_summary_json,
           secondaries,
           stockNotes,
+          loadCheckedBy(db, id),
         );
         const result = await splynx.addTaskComment(sub.task_id, sub.splynx_admin_id, body, [
           {
@@ -775,6 +783,7 @@ export async function registerAdminRoutes(app: FastifyInstance, config: AppConfi
     let taskId: number | null = null;
     let comment = "";
     let stockNotes = "";
+    let checkedBy = "";
     let secondaryTechIdsRaw = "";
     let zoomBillableOverride: ZoomBillableType | null = null;
     let idempotencyKey = "";
@@ -792,6 +801,11 @@ export async function registerAdminRoutes(app: FastifyInstance, config: AppConfi
           else if (part.fieldname === "comment") comment = String(part.value).slice(0, 4000);
           else if (part.fieldname === "stock_notes")
             stockNotes = String(part.value).slice(0, 2000);
+          else if (part.fieldname === "checked_by") {
+            // Optional on manual entry; still restricted to the closed list.
+            const raw = String(part.value).trim();
+            if ((CHECKERS as readonly string[]).includes(raw)) checkedBy = raw;
+          }
           else if (part.fieldname === "secondary_tech_ids")
             secondaryTechIdsRaw = String(part.value);
           else if (part.fieldname === "zoom_billable_type") {
@@ -916,8 +930,8 @@ export async function registerAdminRoutes(app: FastifyInstance, config: AppConfi
       .prepare(
         `INSERT INTO submissions
            (task_id, app_login, splynx_admin_id, source, comment, status,
-            idempotency_key, created_at, updated_at)
-         VALUES (?, ?, ?, 'manual', ?, 'pending', ?, ?, ?)`,
+            idempotency_key, checked_by, created_at, updated_at)
+         VALUES (?, ?, ?, 'manual', ?, 'pending', ?, ?, ?, ?)`,
       )
       .run(
         taskId,
@@ -925,6 +939,7 @@ export async function registerAdminRoutes(app: FastifyInstance, config: AppConfi
         recordedAdminId,
         comment,
         idempotencyKey || null,
+        checkedBy || null,
         createdAt,
         createdAt,
       );
@@ -1003,6 +1018,7 @@ export async function registerAdminRoutes(app: FastifyInstance, config: AppConfi
       appLogin: recordedLogin,
       comment,
       stockNotes,
+      checkedBy: checkedBy || null,
       zoomBillableOverride,
       submittedAtOverride: createdAt !== nowMs ? new Date(createdAt) : undefined,
       overviewTimeOverride:
@@ -1645,6 +1661,13 @@ function loadStockNotes(db: ReturnType<typeof getDb>, submissionId: number): str
     .prepare(`SELECT stock_notes FROM submissions WHERE id = ?`)
     .get(submissionId) as { stock_notes: string | null } | undefined;
   return row?.stock_notes ?? "";
+}
+
+function loadCheckedBy(db: ReturnType<typeof getDb>, submissionId: number): string | null {
+  const row = db
+    .prepare(`SELECT checked_by FROM submissions WHERE id = ?`)
+    .get(submissionId) as { checked_by: string | null } | undefined;
+  return row?.checked_by ?? null;
 }
 
 function loadSecondaryTechNames(db: ReturnType<typeof getDb>, submissionId: number): string[] {

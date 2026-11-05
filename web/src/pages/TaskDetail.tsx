@@ -4,6 +4,7 @@ import { ApiError, api } from "../api";
 import { useAuth } from "../auth";
 import { PhotoCapture, type CapturedPhoto } from "../components/PhotoCapture";
 import { SubmitProgress, type SubmitPhase } from "../components/SubmitProgress";
+import { CheckedByChips } from "../components/CheckedByChips";
 
 type ZoomBillableType = "zoom_fibre_install" | "zoom_ont_drop" | "zoom_reinstall";
 
@@ -110,6 +111,7 @@ export function TaskDetail() {
   const [uploadTotal, setUploadTotal] = useState(0);
   const [secondaryTechRoster, setSecondaryTechRoster] = useState<SecondaryTech[]>([]);
   const [selectedSecondaryIds, setSelectedSecondaryIds] = useState<number[]>([]);
+  const [checkedBy, setCheckedBy] = useState<string | null>(null);
   const { me } = useAuth();
   const [zoomBillableType, setZoomBillableType] = useState<ZoomBillableType | null>(null);
   // Idempotency token persists across retries of the same form instance
@@ -199,6 +201,7 @@ export function TaskDetail() {
         fd.append("secondary_tech_ids", selectedSecondaryIds.join(","));
       }
       if (zoomBillableType) fd.append("zoom_billable_type", zoomBillableType);
+      if (checkedBy) fd.append("checked_by", checkedBy);
       fd.append("idempotency_key", idempotencyKey.current);
       for (const p of photos) fd.append("photos", p.file, p.file.name || "photo.jpg");
 
@@ -367,6 +370,8 @@ export function TaskDetail() {
           />
         )}
 
+        <CheckedByChips selected={checkedBy} onChange={setCheckedBy} disabled={submitting} />
+
         {me?.zoom_billable && (
           <ZoomBillableChips
             selected={zoomBillableType}
@@ -410,7 +415,7 @@ export function TaskDetail() {
           <DuplicateWarning info={duplicateInfo} onConfirm={confirmResubmit} />
         )}
 
-        <button onClick={handleSubmit} disabled={submitting || photos.length === 0}>
+        <button onClick={handleSubmit} disabled={submitting || photos.length === 0 || !checkedBy}>
           {phase === "uploading"
             ? "Uploading…"
             : phase === "processing"

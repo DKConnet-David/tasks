@@ -232,6 +232,12 @@ function migrate(d: Database.Database): void {
     d.exec(`ALTER TABLE submissions ADD COLUMN stock_notes TEXT`);
   }
 
+  // 2026-11-05: "Who checked?" — one name from the fixed CHECKERS list in
+  // types.ts. NULL on legacy rows and on admin manual entries that skip it.
+  if (!subCols.has("checked_by")) {
+    d.exec(`ALTER TABLE submissions ADD COLUMN checked_by TEXT`);
+  }
+
   // 2026-05-29: admin "tracking flag" annotation on a submission.
   // Independent of the existing admin_score override (which still
   // replaces the AI's effective score on dashboards) — this flag is
