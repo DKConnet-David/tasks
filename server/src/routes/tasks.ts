@@ -188,12 +188,6 @@ export async function registerTaskRoutes(app: FastifyInstance, config: AppConfig
       return reply.code(400).send({ error: "no_photos" });
     }
 
-    // "Who checked?" is required on the tech form (the UI disables Submit
-    // until a chip is tapped; this is the server-side backstop).
-    if (!checkedBy) {
-      return reply.code(400).send({ error: "checked_by_required" });
-    }
-
     // Zoom-billable override permission check. Only techs whose row
     // has zoom_billable = 1 can set this field; anyone else silently
     // gets the override dropped (treated as if they didn't send it).
@@ -261,7 +255,7 @@ export async function registerTaskRoutes(app: FastifyInstance, config: AppConfig
       session.splynx_admin_id,
       comment,
       idempotencyKey || null,
-      checkedBy,
+      checkedBy || null,
       now,
       now,
     );
@@ -385,7 +379,7 @@ export async function registerTaskRoutes(app: FastifyInstance, config: AppConfig
       appLogin: session.app_login,
       comment,
       stockNotes,
-      checkedBy,
+      checkedBy: checkedBy || null,
       zoomBillableOverride,
       photos: photoRows.map((r) => ({
         id: r.id,

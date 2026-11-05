@@ -415,7 +415,7 @@ export function TaskDetail() {
           <DuplicateWarning info={duplicateInfo} onConfirm={confirmResubmit} />
         )}
 
-        <button onClick={handleSubmit} disabled={submitting || photos.length === 0 || !checkedBy}>
+        <button onClick={handleSubmit} disabled={submitting || photos.length === 0}>
           {phase === "uploading"
             ? "Uploading…"
             : phase === "processing"

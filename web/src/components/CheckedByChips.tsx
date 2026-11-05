@@ -15,7 +15,7 @@ export function CheckedByChips({
   return (
     <div className="stack" style={{ gap: 6 }}>
       <span style={{ color: "var(--c-accent)", fontWeight: 500, fontSize: "0.9em" }}>
-        Who checked? Tap one.
+        Who checked? Tap to tag.
       </span>
       <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
         {CHECKERS.map((name) => {
