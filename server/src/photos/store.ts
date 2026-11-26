@@ -20,7 +20,7 @@ export interface SourcePhoto {
 /**
  * Process and persist a single photo to the local archive.
  * - Honours EXIF orientation via sharp().rotate() with no args.
- * - Re-encodes as JPEG q=85 (kills HEIC, normalises file size).
+ * - Re-encodes as JPEG q=85 (normalises file size). The prebuilt sharp binary has no HEIC/HEIF decoder, so such input throws here and the caller reports it.
  * - Downscales to max 2000px on the longer side (avoids 12MP DSLR-sized
  *   files inflating the PDF and Splynx attachment).
  *

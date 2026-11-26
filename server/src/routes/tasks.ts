@@ -289,6 +289,7 @@ export async function registerTaskRoutes(app: FastifyInstance, config: AppConfig
     // Process and save each photo.
     let savedCount = 0;
     let failedCount = 0;
+    const photoErrors: string[] = [];
     const insertPhoto = db.prepare(`
       INSERT INTO submission_photos (
         submission_id, filename, size_bytes, width, height, created_at
@@ -309,16 +310,22 @@ export async function registerTaskRoutes(app: FastifyInstance, config: AppConfig
       } catch (err) {
         req.log.error({ err, originalFilename: src.originalFilename }, "photo save failed");
         failedCount += 1;
+        photoErrors.push(`${src.originalFilename || "photo"}: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
     if (savedCount === 0) {
-      db.prepare(`UPDATE submissions SET status = 'failed', updated_at = ? WHERE id = ?`).run(
+      // Every photo failed in sharp (unsupported format such as HEIC, corrupt
+      // file) or on write (disk full). Keep the reason on the row for the
+      // admin page and in the body for the tech's error message.
+      db.prepare(`UPDATE submissions SET status = 'failed', error = ?, updated_at = ? WHERE id = ?`).run(
+        `Photo processing failed:\n${photoErrors.join("\n")}`,
         Date.now(),
         submissionId,
       );
       return reply.code(500).send({
         error: "all_photos_failed",
+        detail: photoErrors.join("; "),
         submission_id: submissionId,
       });
     }

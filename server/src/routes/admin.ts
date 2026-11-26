@@ -974,6 +974,7 @@ export async function registerAdminRoutes(app: FastifyInstance, config: AppConfi
        VALUES (?, ?, ?, ?, ?, ?)`,
     );
     let savedCount = 0;
+    const photoErrors: string[] = [];
     for (const src of photos) {
       try {
         const saved = await processAndSavePhoto(src, config.DATA_DIR, taskId, submissionId);
@@ -988,15 +989,18 @@ export async function registerAdminRoutes(app: FastifyInstance, config: AppConfi
         savedCount += 1;
       } catch (err) {
         req.log.error({ err }, "manual submit photo save failed");
+        photoErrors.push(`${src.originalFilename || "photo"}: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
     if (savedCount === 0) {
-      db.prepare(`UPDATE submissions SET status = 'failed', updated_at = ? WHERE id = ?`).run(
+      // Reason on the row (admin page) and in the body (ManualSubmit shows `detail`).
+      db.prepare(`UPDATE submissions SET status = 'failed', error = ?, updated_at = ? WHERE id = ?`).run(
+        `Photo processing failed:\n${photoErrors.join("\n")}`,
         Date.now(),
         submissionId,
       );
-      return reply.code(400).send({ error: "no_valid_photos", submission_id: submissionId });
+      return reply.code(400).send({ error: "no_valid_photos", detail: photoErrors.join("; "), submission_id: submissionId });
     }
 
     const splynx = getServiceSplynxClient(config);

@@ -238,6 +238,13 @@ export function TaskDetail() {
           setSubmitError(
             "Connection dropped before the server replied. Tap Submit again — if the job already landed, we'll catch the duplicate.",
           );
+        } else if ((e.body as { error?: string })?.error === "all_photos_failed") {
+          // Server could not decode/save any photo (e.g. HEIC, which the
+          // image library can't read). Say so instead of a bare 500.
+          const detail = (e.body as { detail?: string })?.detail;
+          setSubmitError(
+            `The server couldn't process the photo(s)${detail ? ` (${detail})` : ""}. Take the photo again with the camera button, or pick a JPEG — HEIC/HEIF isn't supported.`,
+          );
         } else {
           setSubmitError(`Submit failed (${e.status}).`);
         }

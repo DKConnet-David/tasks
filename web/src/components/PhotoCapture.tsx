@@ -90,7 +90,7 @@ export function PhotoCapture({ photos, onChange, max = DEFAULT_MAX, disabled }: 
       <input
         ref={fileRef}
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp"
         capture="environment"
         multiple
         onChange={handlePicked}
@@ -99,7 +99,7 @@ export function PhotoCapture({ photos, onChange, max = DEFAULT_MAX, disabled }: 
       <input
         ref={galleryRef}
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp"
         multiple
         onChange={handlePicked}
         style={{ display: "none" }}
